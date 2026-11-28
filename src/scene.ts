@@ -417,10 +417,22 @@ const SKY = { clear: '#6e8f8a', cloudy: '#7c6f64', rain: '#504945' };
 const ROAD_W = 7, LANE_Z = 0, ROAD_CZ = -1.75; // bike rides the near lane
 const SPAN = 120; // scenery wraps over this length
 
+const TARGET = v(0, 0.85, 0);
+const VIEW_DIR = v(3.4, 0.85, 4.3).normalize(); // 3/4 front view
+const BASE_FOV = 40;
+const FIT_R = 1.9; // m: sphere around bike + rider (+ wheelie) that must stay on screen
+
+/** Camera distance so a sphere of radius r fits both the vertical and horizontal FOV. */
+export function fitDistance(r: number, vfovDeg: number, aspect: number): number {
+  const v2 = rad(vfovDeg) / 2;
+  const h2 = Math.atan(Math.tan(v2) * aspect);
+  return r / Math.sin(Math.min(v2, h2));
+}
+
 export class RideView {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(40, 1, 0.05, 300);
+  private camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.05, 300);
   private controls: OrbitControls;
   private rig = new THREE.Group();       // bike + rider (bobs)
   private tilt = new THREE.Group();      // pivot on the rear tyre's contact patch, for wheelies
@@ -526,21 +538,21 @@ export class RideView {
     this.rig.add(this.tilt);
     this.tilt.add(this.inner);
 
-    this.camera.position.set(3.4, 1.7, 4.3);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.target.set(0, 0.85, 0);
     this.controls.enableDamping = true;
     this.controls.maxPolarAngle = Math.PI * 0.49;
     this.controls.minDistance = 1.5;
-    this.controls.maxDistance = 14;
+    this.controls.maxDistance = 20; // tall phones need ~12 m to fit the bike
 
     new ResizeObserver(() => {
       const { clientWidth: w, clientHeight: h } = host;
       if (!w || !h) return;
-      this.renderer.setSize(w, h);
+      this.renderer.setSize(w, h, false); // false: no inline px size, so the canvas can shrink with the layout
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
+      this.frame(this.camera.position.clone().sub(this.controls.target)); // keep the user's angle, refit the distance
     }).observe(host);
+    this.recenter();
     this.renderer.setAnimationLoop(() => this.tick());
   }
 
@@ -550,8 +562,15 @@ export class RideView {
   }
 
   recenter() {
-    this.camera.position.set(3.4, 1.7, 4.3);
-    this.controls.target.set(0, 0.85, 0);
+    this.frame(VIEW_DIR.clone());
+  }
+
+  /** Look at the rider from `dir`, as close as possible while the whole bike fits the canvas (any aspect). */
+  private frame(dir: V3) {
+    if (dir.lengthSq() < 1e-6) dir = VIEW_DIR.clone();
+    this.controls.target.copy(TARGET);
+    this.camera.position.copy(TARGET).addScaledVector(dir.normalize(), fitDistance(FIT_R, BASE_FOV, this.camera.aspect));
+    this.controls.update();
   }
 
   set(s: RideState) {
@@ -640,7 +659,7 @@ export class RideView {
     // road buzz: tiny bob that grows with speed
     this.rig.position.y = Math.sin(t * 22) * 0.003 * (0.3 + k);
     this.rig.rotation.x = Math.sin(t * 1.3) * 0.006;
-    const fov = 40 + clamp(kmh, 0, 160) * 0.06;
+    const fov = BASE_FOV + clamp(kmh, 0, 160) * 0.06;
     if (Math.abs(this.camera.fov - fov) > 0.05) { this.camera.fov += (fov - this.camera.fov) * 0.1; this.camera.updateProjectionMatrix(); }
 
     this.controls.update();
