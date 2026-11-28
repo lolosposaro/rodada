@@ -75,7 +75,7 @@ $('rain').addEventListener('click', e => {
   st.place = 'manual';
   render();
 });
-$('willy').addEventListener('click', () => view?.wheelie());
+$('wheelie').addEventListener('click', () => view?.wheelie());
 $('bikes').addEventListener('click', e => { const b = (e.target as HTMLElement).closest('button'); if (b) { st.bike = b.dataset.id as BikeId; render(); } });
 
 document.addEventListener('keydown', e => {

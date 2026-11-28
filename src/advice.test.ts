@@ -21,7 +21,7 @@ describe('pickOutfit', () => {
   it('really hot → t-shirt + shorts + sneakers', () => {
     expect(pickOutfit(28, false)).toMatchObject({ jacket: 'remera', pants: 'bermudas', shoes: 'championes', gloves: false });
   });
-  it('warm → open skater shirt, not yet a t-shirt', () => {
+  it('warm → thin open shirt, not yet a t-shirt', () => {
     expect(pickOutfit(25, false).jacket).toBe('camisa');
   });
   it('rain never leaves you in shorts or sneakers', () => {
