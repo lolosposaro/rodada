@@ -486,8 +486,8 @@ export class RideView {
         t.add(mesh(new THREE.IcosahedronGeometry(r, 0), leaves[i % 3], v(0, h * 0.4 + r * 0.8)));
         t.add(mesh(new THREE.IcosahedronGeometry(r * 0.7, 0), leaves[(i + 1) % 3], v(r * 0.3, h * 0.4 + r * 1.6, 0.1)));
       } else t.add(mesh(new THREE.ConeGeometry(0.5 + rnd() * 0.6, h, 7), leaves[i % 3], v(0, h * 0.4 + h / 2)));
-      const near = i % 2 === 0;
-      t.position.set(-SPAN / 2 + rnd() * SPAN, 0, near ? 3 + rnd() * 10 : ROAD_CZ - ROAD_W / 2 - 3 - rnd() * 18);
+      const near = i % 2 === 0; // near side starts behind the camera (z 4.3) so trees never cover the rider
+      t.position.set(-SPAN / 2 + rnd() * SPAN, 0, near ? 7 + rnd() * 10 : ROAD_CZ - ROAD_W / 2 - 3 - rnd() * 18);
       t.rotation.y = rnd() * 6;
       this.movers.push(t);
       this.scene.add(t);
