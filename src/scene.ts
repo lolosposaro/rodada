@@ -30,6 +30,11 @@ const M = {
   violet: mat('#6b2f8f', { roughness: 0.35, metalness: 0.3 }), // Lolo's Pulsar
   orange: mat('#d65d0e', { roughness: 0.35, metalness: 0.3 }),
   burgundy: mat('#6b1f1f', { roughness: 0.3, metalness: 0.3 }),
+  rimDark: mat('#2a2a2a', { metalness: 0.6, roughness: 0.35 }),
+  spoke: mat('#d8d2c4', { metalness: 0.25, roughness: 0.35 }), // light: full metal reads dark without an env map
+  spring: mat('#d79921', { metalness: 0.4, roughness: 0.4 }),
+  battery: mat('#3a4651', { roughness: 0.6 }),
+  mint: mat('#9fd0bd', { roughness: 0.3, metalness: 0.2 }), // retro Vespa
   sand: mat('#d5c4a1', { roughness: 0.5 }),
   green: mat('#79740e', { roughness: 0.5 }),
   // rider
@@ -89,14 +94,14 @@ function numberTex(n: string): THREE.Texture {
   g.fillText(n, 32, 34);
   return new THREE.CanvasTexture(c);
 }
-/** Dark-blue skater flannel. */
+/** Thin brown shirt, faint check. */
 function plaid(): THREE.Texture {
   const c = document.createElement('canvas');
   c.width = c.height = 32;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#2c4a6e'; g.fillRect(0, 0, 32, 32);
-  g.fillStyle = 'rgba(20,20,20,.55)'; g.fillRect(0, 10, 32, 8); g.fillRect(10, 0, 8, 32);
-  g.fillStyle = 'rgba(235,219,178,.35)'; g.fillRect(0, 26, 32, 2); g.fillRect(26, 0, 2, 32);
+  g.fillStyle = '#7a4f2a'; g.fillRect(0, 0, 32, 32);
+  g.fillStyle = 'rgba(40,20,8,.3)'; g.fillRect(0, 10, 32, 8); g.fillRect(10, 0, 8, 32);
+  g.fillStyle = 'rgba(235,219,178,.15)'; g.fillRect(0, 26, 32, 2); g.fillRect(26, 0, 2, 32);
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(3, 3);
@@ -105,9 +110,9 @@ function plaid(): THREE.Texture {
 }
 /** Side silhouette (x forward, y up) extruded `w` wide, centered on z. */
 function prism(pts: [number, number][], w: number, m: THREE.Material, z = 0): THREE.Mesh {
-  const bev = Math.min(0.02, w * 0.2);
-  const shape = new THREE.Shape((pts.length > 3 ? chaikin(pts) : pts).map(([x, y]) => new THREE.Vector2(x, y)));
-  const g = new THREE.ExtrudeGeometry(shape, { depth: Math.max(0.002, w - 2 * bev), bevelEnabled: true, bevelThickness: bev, bevelSize: bev * 0.6, bevelSegments: 2 });
+  const bev = Math.min(0.03, w * 0.22);
+  const shape = new THREE.Shape((pts.length > 3 ? chaikin(chaikin(pts)) : pts).map(([x, y]) => new THREE.Vector2(x, y)));
+  const g = new THREE.ExtrudeGeometry(shape, { depth: Math.max(0.002, w - 2 * bev), bevelEnabled: true, bevelThickness: bev, bevelSize: bev * 0.8, bevelSegments: 3 });
   g.translate(0, 0, z - w / 2 + bev);
   return mesh(g, m);
 }
@@ -134,6 +139,7 @@ interface Bike {
   seat: V3; bars: V3; pegs: V3; // rider contact points (z = half width)
   lean: number; tuck: number;  // torso lean (deg) and extra lean at high speed
   knobby?: boolean; fat?: boolean;
+  wire?: boolean; rim: THREE.Material; // wire = spoked wheels, rim = rim/spoke colour
   body: (g: THREE.Group, rx: number, fx: number) => void; // rx/fx = rear/front axle x
 }
 
@@ -145,20 +151,72 @@ function bars(g: THREE.Group, p: V3, clampTo: V3) {
   g.add(limb(clampTo, v(p.x, p.y, 0), 0.02, M.black));
 }
 
+/** Thin rod a -> b (spokes, rails). */
+function rod(a: V3, b: V3, r: number, m: THREE.Material): THREE.Mesh {
+  const d = b.clone().sub(a);
+  const o = mesh(new THREE.CylinderGeometry(r, r, d.length(), 5), m, a.clone().add(b).multiplyScalar(0.5));
+  o.quaternion.setFromUnitVectors(Y, d.normalize());
+  return o;
+}
+const along = (a: V3, b: V3) => new THREE.Quaternion().setFromUnitVectors(Y, b.clone().sub(a).normalize());
+/** Finned cylinder + head: the piston's barrel, so the engine reads as an engine. */
+function cylinder(g: THREE.Group, a: V3, b: V3, r: number) {
+  g.add(limb(a, b, r * 0.8, M.engine));
+  const q = along(a, b);
+  for (let i = 1; i <= 4; i++) {
+    const f = mesh(new THREE.CylinderGeometry(r, r, 0.014, 10), M.alu, a.clone().lerp(b, i / 5));
+    f.quaternion.copy(q);
+    g.add(f);
+  }
+  const head = mesh(new RoundedBoxGeometry(r * 2.1, r * 1.1, r * 2.1, 2, r * 0.3), M.chrome, b);
+  head.quaternion.copy(q);
+  g.add(head);
+}
+/** Shock absorber from a (bottom) to b (top): rod, body and a coil spring. */
+function shock(g: THREE.Group, a: V3, b: V3, z = 0) {
+  a = a.clone().setZ(z); b = b.clone().setZ(z);
+  g.add(rod(a, b, 0.013, M.chrome));
+  g.add(limb(b.clone().lerp(a, 0.45), b, 0.024, M.black));
+  const q = along(a, b).multiply(new THREE.Quaternion().setFromAxisAngle(v(1, 0, 0), Math.PI / 2));
+  for (let i = 0; i < 7; i++) {
+    const c = mesh(new THREE.TorusGeometry(0.032, 0.008, 4, 10), M.spring, a.clone().lerp(b, 0.1 + i * 0.1));
+    c.quaternion.copy(q);
+    g.add(c);
+  }
+}
+function battery(g: THREE.Group, p: V3) {
+  g.add(box(0.13, 0.12, 0.17, M.battery, p));
+  for (const [z, m] of [[-0.045, M.tail], [0.045, M.black]] as const) g.add(mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.03, 6), m, p.clone().add(v(0, 0.07, z))));
+}
+/** Round chrome air-cleaner cover on the right side (V-twins). */
+function airCleaner(g: THREE.Group, p: V3) {
+  const o = mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.04, 14), M.chrome, p);
+  o.rotation.x = Math.PI / 2;
+  g.add(o);
+}
+
 const BIKES: Record<BikeId, Bike> = {
   // Bajaj Pulsar NS125 FI: naked street, angular tank with shrouds, stepped seat, belly exhaust, upswept tail.
   pulsar: {
-    rR: 0.3, rF: 0.29, wb: 1.35, seat: v(-0.22, 0.88), bars: v(0.45, 0.99, 0.33), pegs: v(-0.17, 0.4, 0.17), lean: 26, tuck: 22,
+    rR: 0.3, rF: 0.29, wb: 1.35, seat: v(-0.22, 0.88), bars: v(0.45, 0.99, 0.33), pegs: v(-0.17, 0.4, 0.17), lean: 26, tuck: 22, rim: M.rimDark,
     body(g, rx, fx) {
-      g.add(prism([[-0.05, 0.8], [0.3, 0.96], [0.43, 0.93], [0.4, 0.72], [0.05, 0.66]], 0.34, M.gloss));
-      for (const s of [-1, 1]) g.add(prism([[0.12, 0.7], [0.42, 0.9], [0.52, 0.72], [0.3, 0.55]], 0.04, M.violet, s * 0.18));
-      g.add(prism([[-0.5, 0.88], [-0.28, 0.85], [-0.05, 0.82], [-0.05, 0.77], [-0.5, 0.81]], 0.26, M.seat));
+      g.add(prism([[-0.05, 0.8], [0.3, 0.97], [0.44, 0.93], [0.4, 0.7], [0.05, 0.64]], 0.42, M.gloss));
+      for (const s of [-1, 1]) g.add(prism([[0.1, 0.7], [0.42, 0.91], [0.54, 0.72], [0.3, 0.53]], 0.05, M.violet, s * 0.21));
+      g.add(prism([[-0.53, 0.9], [-0.28, 0.875], [-0.02, 0.84], [-0.02, 0.73], [-0.5, 0.76]], 0.32, M.seat));
       g.add(prism([[-0.78, 0.96], [-0.5, 0.88], [-0.3, 0.8], [-0.35, 0.73], [-0.72, 0.84]], 0.18, M.gloss));
       g.add(box(0.03, 0.03, 0.12, M.tail, v(-0.79, 0.94)));
-      g.add(box(0.42, 0.3, 0.28, M.engine, v(0.02, 0.43)));
+      g.add(box(0.44, 0.28, 0.3, M.engine, v(0.02, 0.42)));
+      cylinder(g, v(0.12, 0.54), v(0.27, 0.67), 0.075);
+      g.add(limb(v(0.33, 0.62, 0.05), v(0.24, 0.27, 0.07), 0.022, M.chrome)); // header into the belly pipe
       g.add(prism([[-0.2, 0.3], [0.22, 0.32], [0.2, 0.2], [-0.24, 0.21]], 0.2, M.black));
-      g.add(limb(v(rx, 0.3, 0.1), v(-0.08, 0.42, 0.1), 0.03, M.rim));
-      g.add(limb(v(rx, 0.3, -0.1), v(-0.08, 0.42, -0.1), 0.03, M.rim));
+      for (const s of [-1, 1]) g.add(limb(v(rx, 0.3, s * 0.1), v(-0.1, 0.42, s * 0.1), 0.032, M.engine));
+      shock(g, v(-0.28, 0.36), v(-0.2, 0.75));
+      battery(g, v(-0.42, 0.66));
+      for (const s of [-1, 1]) {
+        g.add(limb(v(-0.15, 0.62, s * 0.13), v(0.47, 0.9, s * 0.1), 0.016, M.violet)); // trellis upper rail
+        g.add(limb(v(-0.15, 0.62, s * 0.13), v(-0.75, 0.88, s * 0.08), 0.014, M.violet)); // subframe
+        g.add(limb(v(-0.2, 0.45, s * 0.14), v(-0.15, 0.62, s * 0.13), 0.018, M.violet));
+      }
       g.add(limb(v(-0.2, 0.45, 0.14), v(0.45, 0.88, 0.14), 0.018, M.violet));
       g.add(limb(v(-0.2, 0.45, -0.14), v(0.45, 0.88, -0.14), 0.018, M.violet));
       fork(g, v(fx, 0.29), v(0.5, 0.98), 0.025, M.violet);
@@ -169,13 +227,19 @@ const BIKES: Record<BikeId, Bike> = {
   },
   // Chopper: long raked fork, skinny front wheel, peanut tank, solo seat, V-twin, ape hangers, forward controls.
   custom: {
-    rR: 0.33, rF: 0.34, wb: 1.75, seat: v(-0.28, 0.66), bars: v(0.22, 1.28, 0.36), pegs: v(0.45, 0.38, 0.22), lean: -2, tuck: 4, fat: true,
+    rR: 0.33, rF: 0.34, wb: 1.75, seat: v(-0.28, 0.66), bars: v(0.22, 1.28, 0.36), pegs: v(0.45, 0.38, 0.22), lean: -2, tuck: 4, fat: true, wire: true, rim: M.spoke,
     body(g, rx, fx) {
-      g.add(prism([[-0.05, 0.76], [0.15, 0.88], [0.42, 0.88], [0.5, 0.8], [0.4, 0.71], [0, 0.69]], 0.24, M.orange));
-      g.add(prism([[-0.48, 0.64], [-0.15, 0.68], [-0.05, 0.62], [-0.4, 0.57]], 0.26, M.leather));
+      g.add(prism([[-0.05, 0.76], [0.15, 0.89], [0.42, 0.89], [0.5, 0.8], [0.4, 0.69], [0, 0.67]], 0.3, M.orange));
+      g.add(prism([[-0.53, 0.65], [-0.15, 0.7], [-0.03, 0.64], [-0.1, 0.55], [-0.45, 0.55]], 0.34, M.leather));
       g.add(prism([[rx - 0.15, 0.45], [rx - 0.05, 0.66], [rx + 0.25, 0.7], [rx + 0.35, 0.62], [rx + 0.1, 0.6], [rx - 0.05, 0.42]], 0.24, M.orange));
-      for (const [a, b] of [[v(-0.05, 0.34), v(-0.15, 0.68)], [v(0.1, 0.34), v(0.24, 0.68)]] as const) g.add(limb(a, b, 0.08, M.chrome, 0.07));
-      g.add(box(0.4, 0.18, 0.22, M.engine, v(0.02, 0.3)));
+      cylinder(g, v(-0.05, 0.36), v(-0.14, 0.63), 0.08);
+      cylinder(g, v(0.1, 0.36), v(0.21, 0.63), 0.08);
+      g.add(box(0.42, 0.2, 0.24, M.engine, v(0.02, 0.3)));
+      airCleaner(g, v(0.03, 0.5, 0.13));
+      battery(g, v(-0.33, 0.46));
+      for (const s of [-1, 1]) shock(g, v(rx + 0.06, 0.36), v(-0.47, 0.62), s * 0.16);
+      g.add(limb(v(0.48, 0.86), v(0.27, 0.22), 0.026, M.black)); // downtube
+      for (const s of [-1, 1]) g.add(limb(v(0.27, 0.21, s * 0.09), v(rx, 0.33, s * 0.09), 0.022, M.black));
       for (const s of [-1, 1]) g.add(limb(v(0.1, 0.34, s * 0.16), v(rx - 0.2, 0.28, s * 0.18), 0.03, M.chrome));
       g.add(limb(v(rx, 0.33), v(0.45, 0.76), 0.03, M.black));
       fork(g, v(fx, 0.34), v(0.5, 0.92), 0.022);
@@ -187,14 +251,19 @@ const BIKES: Record<BikeId, Bike> = {
   },
   // Touring cruiser: batwing fairing, big tank, two-up seat, saddlebags, V-twin, floorboards.
   harley: {
-    rR: 0.33, rF: 0.33, wb: 1.62, seat: v(-0.26, 0.8), bars: v(0.28, 1.06, 0.34), pegs: v(0.25, 0.37, 0.24), lean: 4, tuck: 4, fat: true,
+    rR: 0.33, rF: 0.33, wb: 1.62, seat: v(-0.26, 0.8), bars: v(0.28, 1.06, 0.34), pegs: v(0.25, 0.37, 0.24), lean: 4, tuck: 4, fat: true, wire: true, rim: M.spoke,
     body(g, rx, fx) {
-      g.add(prism([[-0.1, 0.8], [0.4, 0.92], [0.46, 0.8], [-0.05, 0.7]], 0.42, M.burgundy));
-      g.add(prism([[-0.7, 0.82], [-0.48, 0.78], [-0.1, 0.76], [-0.1, 0.69], [-0.7, 0.72]], 0.36, M.seat));
+      g.add(prism([[-0.1, 0.8], [0.4, 0.93], [0.47, 0.8], [-0.05, 0.68]], 0.5, M.burgundy));
+      g.add(prism([[-0.72, 0.83], [-0.48, 0.79], [-0.08, 0.77], [-0.1, 0.66], [-0.7, 0.69]], 0.42, M.seat));
       for (const s of [-1, 1]) g.add(prism([[rx - 0.15, 0.4], [rx - 0.15, 0.72], [rx + 0.4, 0.72], [rx + 0.45, 0.45]], 0.2, M.burgundy, s * 0.27));
       g.add(prism([[rx - 0.15, 0.55], [rx - 0.05, 0.75], [rx + 0.45, 0.74], [rx + 0.4, 0.55]], 0.3, M.burgundy));
-      for (const [a, b] of [[v(-0.05, 0.36), v(-0.17, 0.72)], [v(0.12, 0.36), v(0.26, 0.72)]] as const) g.add(limb(a, b, 0.09, M.chrome, 0.08));
-      g.add(box(0.45, 0.2, 0.26, M.engine, v(0.03, 0.32)));
+      cylinder(g, v(-0.05, 0.38), v(-0.15, 0.64), 0.09);
+      cylinder(g, v(0.12, 0.38), v(0.24, 0.64), 0.09);
+      g.add(box(0.47, 0.22, 0.28, M.engine, v(0.03, 0.32)));
+      airCleaner(g, v(0.04, 0.52, 0.15));
+      battery(g, v(-0.3, 0.56));
+      for (const s of [-1, 1]) shock(g, v(rx + 0.1, 0.36), v(-0.4, 0.62), s * 0.19);
+      g.add(limb(v(0.46, 0.86), v(0.3, 0.22), 0.03, M.black));
       for (const s of [-1, 1]) {
         g.add(limb(v(0.1, 0.3, s * 0.17), v(rx - 0.25, 0.32, s * 0.24), 0.04, M.chrome));
         g.add(box(0.3, 0.02, 0.12, M.black, v(0.25, 0.35, s * 0.24)));
@@ -208,13 +277,22 @@ const BIKES: Record<BikeId, Bike> = {
   },
   // Adventure: tall, 21" front, beak + fairing, windscreen, big tank, alu panniers, crash bars.
   adventure: {
-    rR: 0.34, rF: 0.37, wb: 1.55, seat: v(-0.2, 1.0), bars: v(0.38, 1.2, 0.4), pegs: v(-0.05, 0.48, 0.18), lean: 8, tuck: 12, knobby: true,
+    rR: 0.34, rF: 0.37, wb: 1.55, seat: v(-0.2, 1.0), bars: v(0.38, 1.2, 0.4), pegs: v(-0.05, 0.48, 0.18), lean: 8, tuck: 12, knobby: true, wire: true, rim: M.spoke,
     body(g, rx, fx) {
-      g.add(prism([[-0.1, 0.96], [0.35, 1.06], [0.46, 0.96], [0.3, 0.72], [-0.05, 0.76]], 0.45, M.sand));
-      g.add(prism([[-0.62, 1.0], [-0.05, 0.97], [-0.05, 0.89], [-0.62, 0.92]], 0.3, M.seat));
+      g.add(prism([[-0.1, 0.96], [0.35, 1.07], [0.47, 0.96], [0.3, 0.7], [-0.05, 0.74]], 0.52, M.sand));
+      g.add(prism([[-0.64, 1.01], [-0.03, 0.975], [-0.05, 0.86], [-0.62, 0.89]], 0.36, M.seat));
       g.add(box(0.36, 0.04, 0.32, M.alu, v(-0.58, 0.95)));
       for (const s of [-1, 1]) g.add(box(0.45, 0.38, 0.18, M.alu, v(-0.5, 0.68, s * 0.3)));
       g.add(box(0.42, 0.32, 0.3, M.engine, v(0.05, 0.5)));
+      cylinder(g, v(0.14, 0.62), v(0.25, 0.73), 0.08);
+      g.add(box(0.05, 0.28, 0.32, M.black, v(0.37, 0.56))); // radiator
+      shock(g, v(-0.3, 0.42), v(-0.18, 0.88));
+      battery(g, v(-0.44, 0.8));
+      for (const s of [-1, 1]) {
+        g.add(limb(v(0.5, 1.02, s * 0.1), v(-0.08, 0.74, s * 0.14), 0.02, M.black));
+        g.add(limb(v(-0.08, 0.74, s * 0.14), v(-0.08, 0.46, s * 0.12), 0.02, M.black));
+        g.add(limb(v(-0.08, 0.74, s * 0.14), v(-0.78, 0.92, s * 0.12), 0.016, M.black));
+      }
       for (const s of [-1, 1]) g.add(limb(v(0.3, 0.75, s * 0.2), v(0.28, 0.35, s * 0.24), 0.018, M.black));
       g.add(limb(v(rx, 0.34), v(0, 0.5), 0.035, M.alu));
       fork(g, v(fx, 0.37), v(0.5, 1.08), 0.03, M.black);
@@ -227,12 +305,19 @@ const BIKES: Record<BikeId, Bike> = {
   },
   // Enduro: tall and slim, knobbies, high front fender, number plate, long flat seat, high pipe.
   enduro: {
-    rR: 0.37, rF: 0.4, wb: 1.48, seat: v(-0.15, 1.05), bars: v(0.42, 1.22, 0.4), pegs: v(0, 0.5, 0.17), lean: 12, tuck: 10, knobby: true,
+    rR: 0.37, rF: 0.4, wb: 1.48, seat: v(-0.15, 1.05), bars: v(0.42, 1.22, 0.4), pegs: v(0, 0.5, 0.17), lean: 12, tuck: 10, knobby: true, wire: true, rim: M.spoke,
     body(g, rx, fx) {
-      g.add(prism([[-0.05, 0.99], [0.35, 1.02], [0.44, 0.8], [0.1, 0.74]], 0.3, M.green));
-      g.add(prism([[-0.78, 1.06], [0.1, 1.03], [0.1, 0.97], [-0.78, 1.0]], 0.2, M.seat));
+      g.add(prism([[-0.05, 0.99], [0.35, 1.03], [0.46, 0.8], [0.1, 0.72]], 0.38, M.green));
+      g.add(prism([[-0.8, 1.07], [0.12, 1.035], [0.1, 0.94], [-0.78, 0.97]], 0.27, M.seat));
       g.add(prism([[-0.92, 1.08], [-0.6, 1.02], [-0.6, 0.98], [-0.9, 1.04]], 0.16, M.green));
       g.add(box(0.3, 0.3, 0.22, M.engine, v(0.08, 0.55)));
+      cylinder(g, v(0.1, 0.66), v(0.17, 0.76), 0.07);
+      g.add(box(0.05, 0.24, 0.3, M.black, v(0.34, 0.72))); // radiator
+      shock(g, v(-0.22, 0.5), v(-0.12, 0.93));
+      battery(g, v(-0.38, 0.86));
+      g.add(limb(v(0.5, 1.08), v(-0.02, 0.72), 0.024, M.alu));
+      g.add(limb(v(-0.02, 0.72), v(-0.02, 0.45), 0.022, M.alu));
+      g.add(limb(v(-0.02, 0.8), v(-0.75, 1.0), 0.016, M.alu));
       g.add(limb(v(rx, 0.37), v(0.0, 0.55), 0.03, M.alu));
       g.add(limb(v(0.15, 0.6, 0.12), v(-0.55, 0.92, 0.14), 0.035, M.alu));
       fork(g, v(fx, 0.4), v(0.5, 1.12), 0.032, M.black);
@@ -241,18 +326,60 @@ const BIKES: Record<BikeId, Bike> = {
       bars(g, this.bars, v(0.5, 1.12));
     },
   },
+  // Retro Vespa (PX-like: 1.26 m wheelbase, 10" wheels): steel body with bulging side cowls, legshield,
+  // flat floor, headset with round light, round front fender, single-sided front arm. Feet on the floor.
+  vespa: {
+    rR: 0.215, rF: 0.215, wb: 1.26, seat: v(-0.36, 0.86), bars: v(0.4, 1.04, 0.3), pegs: v(0.16, 0.3, 0.12), lean: -2, tuck: 6, rim: M.spoke,
+    body(g, rx, fx) {
+      g.add(prism([[-0.86, 0.56], [-0.76, 0.74], [-0.45, 0.8], [-0.1, 0.78], [-0.02, 0.6], [-0.1, 0.3], [-0.42, 0.42], [-0.74, 0.36]], 0.34, M.mint));
+      for (const s of [-1, 1]) { // side cowls: engine (right) and glovebox (left)
+        const c = mesh(new THREE.SphereGeometry(1, 12, 8), M.mint, v(-0.47, 0.5, s * 0.15));
+        c.scale.set(0.34, 0.2, 0.12);
+        g.add(c);
+      }
+      g.add(prism([[-0.74, 0.86], [-0.1, 0.86], [-0.08, 0.78], [-0.74, 0.78]], 0.3, M.seat));
+      g.add(box(0.56, 0.06, 0.36, M.mint, v(0.12, 0.25))); // floorboard
+      for (const z of [-0.08, 0, 0.08]) g.add(box(0.5, 0.012, 0.02, M.black, v(0.12, 0.285, z))); // rubber strips
+      g.add(prism([[0.36, 0.22], [0.47, 0.24], [0.52, 0.86], [0.46, 0.99], [0.39, 0.94]], 0.5, M.mint)); // legshield
+      g.add(prism([[0.5, 0.56], [0.56, 0.6], [0.55, 0.76], [0.51, 0.8]], 0.08, M.chrome)); // horn cast
+      g.add(limb(v(fx, 0.215, 0.08), v(0.5, 0.8, 0.08), 0.03, M.black)); // single-sided arm
+      g.add(prism([[0.44, 0.42], [0.62, 0.5], [0.8, 0.42], [0.77, 0.36], [0.62, 0.43], [0.47, 0.37]], 0.16, M.mint)); // front fender
+      const head = mesh(new THREE.SphereGeometry(1, 12, 8), M.mint, v(0.47, 1.03));
+      head.scale.set(0.12, 0.07, 0.17);
+      g.add(head);
+      const lamp = mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.03, 14), M.light, v(0.585, 1.04));
+      lamp.rotation.z = Math.PI / 2;
+      g.add(lamp);
+      g.add(box(0.03, 0.04, 0.1, M.tail, v(-0.86, 0.66)));
+      g.add(box(0.3, 0.14, 0.14, M.engine, v(-0.42, 0.23, -0.04)));
+      g.add(limb(v(-0.3, 0.2, -0.14), v(-0.78, 0.24, -0.16), 0.04, M.chrome)); // muffler
+      shock(g, v(rx + 0.1, 0.22), v(-0.36, 0.46), 0.12);
+      bars(g, this.bars, v(0.47, 1.03));
+    },
+  },
 };
 
-function wheel(r: number, knobby?: boolean, fat?: boolean): THREE.Group {
+function wheel(r: number, b: Pick<Bike, 'knobby' | 'fat' | 'wire' | 'rim'>): THREE.Group {
   const g = new THREE.Group();
-  const tube = fat ? 0.075 : knobby ? 0.06 : 0.055;
-  g.add(mesh(new THREE.TorusGeometry(r - tube, tube, knobby ? 5 : 7, knobby ? 22 : 18), M.tire));
-  const rim = mesh(new THREE.CylinderGeometry(r - tube * 1.6, r - tube * 1.6, 0.04, 14), M.rim);
-  rim.rotation.x = Math.PI / 2;
-  g.add(rim);
-  for (let i = 0; i < 5; i++) { // spokes make the spin visible
-    const s = box(0.03, r - tube * 1.4, 0.05, M.engine, v(0, 0));
-    s.geometry.translate(0, (r - tube * 1.4) / 2, 0);
+  const tube = b.fat ? 0.075 : b.knobby ? 0.06 : 0.055;
+  g.add(mesh(new THREE.TorusGeometry(r - tube, tube, b.knobby ? 5 : 7, b.knobby ? 22 : 18), M.tire));
+  const rr = r - tube * 1.75; // rim is a ring, not a disc: you see through the wheel
+  g.add(mesh(new THREE.TorusGeometry(rr, 0.02, 5, 24), b.rim));
+  const hub = mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.13, 10), M.alu);
+  hub.rotation.x = Math.PI / 2;
+  g.add(hub);
+  const disc = mesh(new THREE.CylinderGeometry(r * 0.36, r * 0.36, 0.008, 18), M.alu, v(0, 0, -0.07)); // brake disc, far side
+  disc.rotation.x = Math.PI / 2;
+  g.add(disc);
+  if (b.wire) { // laced: spokes alternate sides of the hub and cross
+    const n = 28;
+    for (let i = 0; i < n; i++) {
+      const t = (i / n) * Math.PI * 2, side = i % 2 ? 1 : -1, u = t + side * 0.28;
+      g.add(rod(v(Math.cos(t) * 0.04, Math.sin(t) * 0.04, side * 0.05), v(Math.cos(u) * rr, Math.sin(u) * rr), 0.005, M.spoke));
+    }
+  } else for (let i = 0; i < 5; i++) { // cast: 5 spokes make the spin visible
+    const s = box(0.03, rr, 0.04, b.rim, v(0, 0));
+    s.geometry.translate(0, rr / 2, 0);
     s.rotation.z = (i / 5) * Math.PI * 2;
     g.add(s);
   }
@@ -263,7 +390,7 @@ function buildBike(id: BikeId): { g: THREE.Group; wheels: [THREE.Group, number][
   const b = BIKES[id];
   const g = new THREE.Group();
   const rx = -b.wb / 2, fx = b.wb / 2;
-  const wr = wheel(b.rR, b.knobby, b.fat), wf = wheel(b.rF, b.knobby, false);
+  const wr = wheel(b.rR, b), wf = wheel(b.rF, { ...b, fat: false });
   wr.position.set(rx, b.rR, 0);
   wf.position.set(fx, b.rF, 0);
   g.add(wr, wf);
@@ -329,17 +456,24 @@ function buildRider(id: BikeId, o: Outfit, speed: number): THREE.Group {
     frame.position.copy(hip);
     frame.quaternion.copy(q);
     add(frame);
-    const panel = (x: number, z: number, w: number, side: number) => {
+    // each panel is a slice of a loose shell around the torso, so it drapes instead of sticking out like a board
+    const panel = (x: number, z: number, t0: number, tl: number, side: number) => {
       const pivot = new THREE.Group();
       pivot.position.set(x, 0.55, z);
-      const p = mesh(new RoundedBoxGeometry(0.014, 0.56, w, 1, 0.006), M.shirt, v(0, -0.27, 0));
+      const p = mesh(new THREE.CylinderGeometry(0.2, 0.21, 0.56, 12, 1, true, t0, tl), M.shirt, v(-x, -0.27, -z));
+      p.scale.set(0.68 * puff * 1.15, 1, puff * 1.1);
       pivot.add(p);
       pivot.userData = { side, phase: Math.random() * 6 };
       frame.add(pivot);
       flaps.push(pivot);
     };
-    for (const s of [-1, 1]) panel(0.13, s * 0.12, 0.13, s);
-    panel(-0.135, 0, 0.36, 0);
+    for (const s of [-1, 1]) {
+      panel(0.13, s * 0.12, s > 0 ? 0.2 : Math.PI / 2 + 0.3, 1.07, s);
+      const collar = mesh(new RoundedBoxGeometry(0.014, 0.07, 0.08, 1, 0.006), M.shirt, v(0.11, 0.53, s * 0.075)); // open collar
+      collar.rotation.set(-s * 0.5, -s * 0.6, 0);
+      frame.add(collar);
+    }
+    panel(-0.135, 0, Math.PI, Math.PI, 0);
   }
   // pelvis
   const pelvis = mesh(new THREE.SphereGeometry(1, 8, 6), pants, hip);

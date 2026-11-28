@@ -1,6 +1,6 @@
 // Pure logic: weather + speed -> wind chill on the bike -> which of Lolo's clothes to wear. No DOM, no Three.
 
-export type BikeId = 'pulsar' | 'custom' | 'harley' | 'adventure' | 'enduro';
+export type BikeId = 'pulsar' | 'custom' | 'harley' | 'adventure' | 'enduro' | 'vespa';
 export type Jacket = 'marron' | 'moto-forro' | 'moto' | 'rompevientos' | 'camisa' | 'remera' | 'brasil';
 export type Pants = 'jean-negro' | 'jean-celeste' | 'bermudas' | 'short-futbol';
 export type Shoes = 'championes' | 'timberland' | 'chancletas';
@@ -24,28 +24,29 @@ export interface Advice {
 }
 
 export const BIKES: Record<BikeId, string> = {
-  pulsar: 'Pulsar NS125 FI',
+  pulsar: 'Pulsar',
   custom: 'Custom',
   harley: 'Harley',
   adventure: 'Adventure',
   enduro: 'Enduro',
+  vespa: 'Vespa',
 };
 
 export const LABELS: Record<Jacket | Pants | Shoes, string> = {
-  'marron': 'campera marrón bien abrigada',
-  'moto-forro': 'campera negra de moto con forro',
-  'moto': 'campera negra de moto (sin forro)',
-  'rompevientos': 'rompevientos retro azul y blanco',
-  'camisa': 'camisa finita abierta (skater) + remera blanca',
+  'marron': 'campera bien abrigada',
+  'moto-forro': 'campera de moto con forro',
+  'moto': 'campera de moto (sin forro)',
+  'rompevientos': 'rompevientos retro',
+  'camisa': 'camisa finita abierta + remera',
   'remera': 'remera manga corta',
   'brasil': 'camiseta de Brasil 2006, bien ancha',
   'short-futbol': 'short de fútbol cortito',
   'chancletas': 'chancletas',
-  'jean-negro': 'jean negro ancho',
-  'jean-celeste': 'jean celeste',
+  'jean-negro': 'jean ancho',
+  'jean-celeste': 'jean',
   'bermudas': 'bermudas',
   'championes': 'championes deportivos',
-  'timberland': 'botas Timberland negras',
+  'timberland': 'botas Timberland',
 };
 
 const STORM = new Set([95, 96, 99]);

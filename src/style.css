@@ -92,5 +92,5 @@ a { color: var(--blue); }
 .hud { position: absolute; left: 16px; bottom: 12px; right: 16px; background: rgba(29, 32, 33, .82); padding: 4px 8px; border-radius: 3px; pointer-events: none; }
 .hud b { font-weight: 700; }
 .canvas { cursor: grab; } .canvas:active { cursor: grabbing; }
-.ctl button.willy { border-color: var(--orange); color: var(--orange); } .ctl button.willy:hover { background: var(--orange); color: var(--bg0h); } .ctl button.willy:hover .key { color: var(--bg0h); }
+.ctl button.wheelie { border-color: var(--orange); color: var(--orange); } .ctl button.wheelie:hover { background: var(--orange); color: var(--bg0h); } .ctl button.wheelie:hover .key { color: var(--bg0h); }
 .ptitle { max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; } /* long hints must not widen the page on phones */
