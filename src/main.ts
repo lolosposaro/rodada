@@ -86,6 +86,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'm') { st.bike = ids[(ids.indexOf(st.bike) + 1) % ids.length]; render(); }
   else if (e.key === 'r') view?.recenter();
   else if (e.key === 'w') view?.wheelie();
+  else if (e.key === ' ' && !(e.target as HTMLElement).closest?.('button, input')) { e.preventDefault(); view?.wheelie(); } // space = wheelie (not page scroll)
 });
 
 render();
