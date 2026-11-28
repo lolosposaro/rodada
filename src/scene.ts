@@ -51,7 +51,7 @@ const M = {
   jWhite: mat('#e8e4d8', { roughness: 0.55 }),
   teeWhite: mat('#f0ede4', { roughness: 0.9 }),
   teeBlack: mat('#202020', { roughness: 0.9 }),
-  // Brasil 2006 joke kit
+  // Brasil joke kit
   bYellow: mat('#f7d117', { roughness: 0.6 }),
   bGreen: mat('#1e8a3a', { roughness: 0.6 }),
   bBlue: mat('#1f4fa8', { roughness: 0.7 }),
