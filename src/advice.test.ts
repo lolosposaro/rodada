@@ -27,7 +27,7 @@ describe('pickOutfit', () => {
   it('rain never leaves you in shorts or sneakers', () => {
     expect(pickOutfit(28, true)).toMatchObject({ jacket: 'rompevientos', pants: 'jean-negro', shoes: 'timberland', rainSuit: true });
   });
-  it('extreme heat → Brasil 2006 joke outfit, never in the rain', () => {
+  it('extreme heat → Brasil joke outfit, never in the rain', () => {
     expect(pickOutfit(34, false)).toMatchObject({ jacket: 'brasil', pants: 'short-futbol', shoes: 'chancletas' });
     expect(pickOutfit(34, true).jacket).toBe('rompevientos');
     expect(advise({ ...calm, temp: 40 }, 20).alerts.join(' ')).toMatch(/Brasil/);

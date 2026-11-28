@@ -39,7 +39,7 @@ export const LABELS: Record<Jacket | Pants | Shoes, string> = {
   'rompevientos': 'rompevientos retro',
   'camisa': 'camisa finita abierta + remera',
   'remera': 'remera manga corta',
-  'brasil': 'camiseta de Brasil 2006, bien ancha',
+  'brasil': 'camiseta de Brasil, bien ancha',
   'short-futbol': 'short de fútbol cortito',
   'chancletas': 'chancletas',
   'jean-negro': 'jean ancho',
@@ -98,7 +98,7 @@ export function advise(w: Weather, speed: number): Advice {
   else if (w.gusts > 50 || w.wind > 40) alerts.push(`Viento fuerte (ráfagas ${w.gusts.toFixed(0)} km/h): con cuidado`);
   if (w.rainNow && HEAVY_RAIN.has(w.code)) alerts.push('Lluvia fuerte: piso resbaladizo y poca visibilidad');
   else if (!rainy && w.rainProb >= 30) alerts.push(`${w.rainProb}% de lluvia en 4 h: llevá el traje en la mochila`);
-  if (outfit.jacket === 'brasil') alerts.push('Modo Brasil 2006: es joda, en chancletas y short no se anda en moto');
+  if (outfit.jacket === 'brasil') alerts.push('Modo Brasil: es joda, en chancletas y short no se anda en moto');
   if (speed > 110) alerts.push('Más de 110 km/h: el viento te enfría mucho más (y ojo con las multas)');
   if (feels < -5) alerts.push('Riesgo de hipotermia en viajes largos');
   return { feels, level: level(feels), outfit, alerts };
