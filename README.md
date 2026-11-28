@@ -5,7 +5,7 @@ Qué me pongo para andar en moto: poné tu ciudad y a qué velocidad vas, y te d
 **Live:** https://lolosposaro.github.io/rodada/
 
 - Clima: [Open-Meteo](https://open-meteo.com/) (gratis, sin API key).
-- Teclas: `h/l` velocidad · `m` moto · `w` wheelie · `r` centrar · click y arrastrá para girar.
+- Teclas: `h/l` velocidad · `m` moto · `w`/`espacio` wheelie · `r` centrar · click y arrastrá para girar.
 
 ```bash
 npm ci
